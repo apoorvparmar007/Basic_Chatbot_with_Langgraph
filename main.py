@@ -5,6 +5,7 @@ from typing import TypedDict,Annotated
 from langchain_ollama import ChatOllama
 from langchain_core.messages import BaseMessage,HumanMessage
 from langgraph.graph.message import add_messages
+from langgraph.checkpoint.memory import MemorySaver
 
 llm = ChatOllama(model="qwen3:8b")
 
@@ -20,15 +21,18 @@ def chat_node(state: ChatbotState):
     return {'chatbot_message':[response]}
 
 
+checkpointer = MemorySaver()
 graph = StateGraph(ChatbotState)
 
 graph.add_node("chat_node",chat_node)
 graph.add_edge(START,"chat_node")
 graph.add_edge("chat_node",END)
 
-workflow = graph.compile()
+workflow = graph.compile(checkpointer=checkpointer)
 # response = workflow.invoke({'chatbot_message':[HumanMessage("who are you?")]})
 # print(response['chatbot_message'][-1].content)
+
+thread_id = 1
 
 while True:
     user_input = input("Enter you message")
@@ -36,7 +40,8 @@ while True:
     if user_input.strip().lower() in ['bye','exit','quit']:
         break
 
-    response = workflow.invoke({'chatbot_message':[HumanMessage(user_input)]})
+    config = {'configurable':{'thread_id':thread_id}}
+    response = workflow.invoke({'chatbot_message':[HumanMessage(user_input)]},config = config)
     print("AI: ",response['chatbot_message'][-1].content)
 
 
